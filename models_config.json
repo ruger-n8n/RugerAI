@@ -1,0 +1,6 @@
+{
+    "current_model": "deepseek-coder",
+    "models": {
+        "deepseek-coder": "local"
+    }
+}

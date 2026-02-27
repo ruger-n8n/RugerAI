@@ -1,0 +1,7 @@
+{
+    "models": {
+        "DeepSeek-Local": "local"
+    },
+    "github_token": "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",
+    "cloud_db_url": ""
+}

@@ -1,0 +1,97 @@
+import ollama
+import os
+import shutil
+import re
+import traceback
+from memory import RugerMemory
+
+print("--- [Ruger AI] جاري تشغيل نسخة 'المهندس الصارم' ---")
+
+class FileTools:
+    @staticmethod
+    def write_file(file_path, content):
+        try:
+            # تنظيف مسار الملف من أي زوائد
+            clean_path = re.sub(r'[:*?"<>|]', '', file_path).strip()
+            clean_path = clean_path.replace('python', '').replace('py', '.py').replace('..py', '.py')
+            
+            # تنظيف المحتوى من علامات الماركدوان
+            clean_content = re.sub(r'^```[a-zA-Z]*\n', '', content)
+            clean_content = re.sub(r'\n```$', '', clean_content)
+            clean_content = clean_content.strip()
+
+            if os.path.exists(clean_path):
+                shutil.copy2(clean_path, f"{clean_path}.bak")
+            
+            with open(clean_path, "w", encoding="utf-8") as f:
+                f.write(clean_content)
+            
+            return f"✅ تم تحديث الملف بنجاح في السليمانية: {clean_path}"
+        except Exception as e:
+            return f"❌ خطأ في الحفظ: {str(e)}"
+
+class RugerAgent:
+    def __init__(self, prompt_file):
+        self.memory = RugerMemory()
+        self.model_name = "deepseek-coder-v2:16b"
+        with open(prompt_file, "r", encoding="utf-8") as f:
+            self.system_prompt = f.read()
+
+    def ask(self, user_query):
+        related_docs = self.memory.search_memory(user_query)
+        context = "\n\n".join([doc.page_content for doc in related_docs])
+        
+        # تعليمات صارمة تدمج مع كل سؤال لضمان التنفيذ
+        strict_instruction = (
+            "\n\n[STRICT INSTRUCTION]\n"
+            "YOU ARE A FILE WRITER. IF THE USER ASKS TO CREATE/UPDATE A FILE, "
+            "START YOUR RESPONSE WITH THE CODE BLOCK IN THIS FORMAT:\n"
+            "```python:filename.py\n"
+            "[CODE HERE]\n"
+            "```\n"
+            "DO NOT TALK BEFORE THE CODE.\n"
+        )
+        
+        messages = [
+            {"role": "system", "content": self.system_prompt},
+            {"role": "user", "content": f"Context:\n{context}\n\n{strict_instruction}\n\nQuestion: {user_query}"}
+        ]
+        
+        print("🤔 Ruger AI يحلل وينفذ الأوامر...")
+        response = ollama.chat(model=self.model_name, messages=messages)
+        answer = response['message']['content']
+        
+        # البحث عن تنسيق Cursor/Python المتطور
+        found_any = False
+        cursor_match = re.finditer(r'```(?:python:)?([\w\-\.]+)\n(.*?)\n```', answer, re.DOTALL)
+        
+        for m in cursor_match:
+            print(FileTools.write_file(m.group(1), m.group(2)))
+            found_any = True
+
+        if not found_any:
+            # محاولة أخيرة للبحث عن FILE_PATH التقليدي
+            if "FILE_PATH:" in answer:
+                parts = answer.split("FILE_PATH:")
+                for part in parts[1:]:
+                    lines = part.strip().split('\n')
+                    print(FileTools.write_file(lines[0].strip(), "\n".join(lines[1:])))
+                    found_any = True
+            else:
+                print("⚠️ تنبيه: النموذج اكتفى بالدردشة ولم يرسل كوداً للحفظ.")
+
+        return answer
+
+if __name__ == "__main__":
+    try:
+        agent = RugerAgent("cursor_prompt.txt")
+        print("🚀 Ruger AI جاهز للعمل يا **RUGERIQ**!")
+        while True:
+            query = input("You (RUGERIQ): ")
+            if not query.strip(): continue
+            if query.lower() in ['exit', 'quit']: break
+            res = agent.ask(query)
+            print(f"\nRuger AI:\n{res}\n")
+    except Exception as e:
+        print(f"❌ خطأ فادح: {e}")
+        traceback.print_exc()

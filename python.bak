@@ -1,0 +1,16 @@
+class RugerMemory:
+    def __init__(self):
+        self.vectordb = None  # Initialize vectordb as None
+
+    def search_memory(self, query):
+        """البحث عن كود مشابه لما يطلبه المستخدم"""
+        if self.vectordb is not None:
+            results = self.vectordb.similarity_search(query, k=2)
+            return results
+        else:
+            raise AttributeError("The vectordb attribute has not been initialized.")
+
+# تجربة النواة
+if __name__ == "__main__":
+    memory = RugerMemory()
+    print("🧠 ذاكرة Ruger AI جاهزة للعمل.")
